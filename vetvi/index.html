@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f7f8fc" />
+  <meta name="description" content="Личное пространство для создания алгоритмов, тем и связанных идей." />
+  <title>Ветви — карта идей</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f8fc;
+      --panel: rgba(255,255,255,.88);
+      --ink: #23263a;
+      --muted: #8b90a5;
+      --line: #e9ebf3;
+      --purple: #8c82dc;
+      --purple-dark: #6f65c5;
+      --purple-soft: #f0efff;
+      --mint: #dff3ec;
+      --blue: #e5efff;
+      --peach: #fff0e6;
+      --shadow: 0 12px 34px rgba(46, 49, 83, .07), 0 2px 8px rgba(46, 49, 83, .035);
+      --shadow-hover: 0 16px 42px rgba(46, 49, 83, .12), 0 4px 12px rgba(46, 49, 83, .05);
+      --radius: 20px;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; }
+    body {
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      touch-action: pan-x pan-y;
+    }
+    button, input, textarea { font: inherit; }
+    button { -webkit-tap-highlight-color: transparent; }
+    .app { height: 100%; min-height: 100%; display: flex; flex-direction: column; }
+    .topbar {
+      position: relative; z-index: 5; height: 76px; flex: 0 0 76px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; padding: 0 28px; border-bottom: 1px solid rgba(226,228,239,.82);
+      background: rgba(250,251,254,.86); backdrop-filter: blur(18px);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-mark {
+      width: 38px; height: 38px; border-radius: 13px; display: grid; place-items: center;
+      background: linear-gradient(145deg, #aaa2ee, #8277d3); color: white;
+      box-shadow: 0 5px 12px rgba(130,119,211,.22);
+    }
+    .brand-mark svg { width: 21px; height: 21px; }
+    .brand-name { font-size: 15px; font-weight: 750; letter-spacing: -.035em; }
+    .brand-caption { margin-top: 2px; font-size: 11px; color: var(--muted); letter-spacing: .015em; }
+    .top-actions { display: flex; align-items: center; gap: 9px; }
+    .save-state { display: flex; align-items: center; gap: 7px; color: #969aae; font-size: 11px; margin-right: 9px; white-space: nowrap; }
+    .save-dot { width: 6px; height: 6px; border-radius: 50%; background: #8bc6ad; box-shadow: 0 0 0 3px #e9f6ef; }
+    .btn {
+      border: 1px solid var(--line); background: white; color: #5c6077; border-radius: 13px;
+      padding: 10px 14px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center;
+      gap: 8px; cursor: pointer; font-size: 12px; font-weight: 650;
+      transition: transform .16s ease, box-shadow .16s ease, background .16s ease, border-color .16s ease;
+    }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(44,48,80,.07); border-color: #dcdff0; }
+    .btn:active { transform: translateY(0) scale(.98); }
+    .btn svg { width: 15px; height: 15px; flex: 0 0 auto; }
+    .btn-primary { background: #8278d3; color: white; border-color: #8278d3; box-shadow: 0 5px 13px rgba(130,120,211,.2); }
+    .btn-primary:hover { background: #746ac7; border-color: #746ac7; box-shadow: 0 8px 18px rgba(130,120,211,.25); }
+    .btn-soft { background: #f2f1ff; color: #756bc9; border-color: #e9e7ff; }
+    .btn-icon { width: 40px; padding: 0; }
+    .canvas-wrap { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+    .canvas-wrap::before {
+      content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+      background-image: radial-gradient(#dfe2ee 1px, transparent 1px);
+      background-size: 23px 23px; opacity: .62;
+      mask-image: linear-gradient(to bottom, black, rgba(0,0,0,.62));
+    }
+    .canvas-wrap.connecting { cursor: crosshair; }
+    .world {
+      position: absolute; left: 0; top: 0; width: 2400px; height: 1600px;
+      transform-origin: 0 0; will-change: transform;
+    }
+    .edges { position: absolute; inset: 0; width: 2400px; height: 1600px; overflow: visible; pointer-events: none; }
+    .edge-shadow { fill: none; stroke: #dcdcf1; stroke-width: 5; stroke-linecap: round; opacity: .38; }
+    .edge-line { fill: none; stroke: #b7b2e6; stroke-width: 2.3; stroke-linecap: round; opacity: .9; }
+    .edge-line.active { stroke: #8479d6; stroke-width: 3; }
+    .nodes-layer { position: absolute; inset: 0; }
+    .node {
+      position: absolute; width: 218px; min-height: 106px; padding: 16px 16px 14px 17px;
+      border-radius: 19px; background: rgba(255,255,255,.96); border: 1px solid #e9eaf3;
+      box-shadow: 0 8px 23px rgba(52,55,91,.075), 0 1px 3px rgba(52,55,91,.035);
+      cursor: grab; user-select: none; touch-action: none;
+      transition: box-shadow .16s ease, border-color .16s ease, transform .16s ease;
+    }
+    .node:hover { box-shadow: var(--shadow-hover); border-color: #dcdaf4; transform: translateY(-2px); z-index: 2; }
+    .node:active { cursor: grabbing; }
+    .node.selected { border-color: #948be0; box-shadow: 0 0 0 3px rgba(148,139,224,.13), var(--shadow); }
+    .node.connect-source { border-color: #8b82db; box-shadow: 0 0 0 4px rgba(139,130,219,.16), var(--shadow); }
+    .node-head { display: flex; align-items: center; gap: 9px; margin-bottom: 9px; }
+    .node-dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; background: #9b91e3; box-shadow: 0 0 0 4px #f0efff; }
+    .node[data-color="mint"] .node-dot { background: #80bea5; box-shadow: 0 0 0 4px #e9f6f0; }
+    .node[data-color="blue"] .node-dot { background: #82a7dc; box-shadow: 0 0 0 4px #edf3ff; }
+    .node[data-color="peach"] .node-dot { background: #dca47e; box-shadow: 0 0 0 4px #fff3eb; }
+    .node-kicker { color: #a0a3b5; font-size: 9px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+    .node-title { color: #34374d; font-size: 14px; line-height: 1.35; font-weight: 720; letter-spacing: -.025em; overflow-wrap: anywhere; }
+    .node-summary { margin-top: 6px; color: #999daf; font-size: 10px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 14px; }
+    .node-meta { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; color: #b1b3c1; font-size: 9px; }
+    .node-meta span { display: inline-flex; align-items: center; gap: 4px; }
+    .node-meta svg { width: 11px; height: 11px; }
+    .node-quick { position: absolute; right: -9px; top: 50%; transform: translateY(-50%); width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 1px solid #e5e3f5; color: #8980d3; box-shadow: 0 2px 7px rgba(42,44,78,.09); opacity: 0; transition: opacity .15s; cursor: pointer; }
+    .node:hover .node-quick { opacity: 1; }
+    .node-quick svg { width: 12px; height: 12px; }
+    .canvas-hint {
+      position: absolute; left: 26px; bottom: 23px; z-index: 3; display: flex; align-items: center; gap: 9px;
+      padding: 10px 13px; border: 1px solid rgba(230,231,241,.9); border-radius: 13px;
+      background: rgba(255,255,255,.78); color: #9296aa; font-size: 10px; box-shadow: 0 4px 14px rgba(48,51,83,.035);
+      backdrop-filter: blur(12px); pointer-events: none;
+    }
+    .canvas-hint svg { width: 14px; height: 14px; color: #9d96d8; }
+    .canvas-controls { position: absolute; right: 25px; bottom: 22px; z-index: 3; display: flex; flex-direction: column; gap: 7px; }
+    .zoom-box { display: flex; flex-direction: column; padding: 4px; gap: 3px; border: 1px solid #e8e9f1; background: rgba(255,255,255,.9); border-radius: 14px; box-shadow: 0 6px 18px rgba(44,47,80,.06); backdrop-filter: blur(12px); }
+    .zoom-btn { border: 0; width: 34px; height: 32px; border-radius: 9px; background: transparent; display: grid; place-items: center; color: #83879d; cursor: pointer; }
+    .zoom-btn:hover { background: #f3f2ff; color: #756bc9; }
+    .zoom-btn svg { width: 16px; height: 16px; }
+    .zoom-level { color: #a0a3b2; font-size: 9px; text-align: center; padding: 2px 0 4px; }
+    .connect-banner {
+      position: absolute; left: 50%; top: 18px; transform: translateX(-50%); z-index: 4;
+      display: none; align-items: center; gap: 9px; max-width: calc(100% - 26px);
+      padding: 10px 14px; color: #655db2; background: #f1f0ff; border: 1px solid #e2e0ff;
+      border-radius: 14px; box-shadow: 0 8px 20px rgba(84,77,160,.1); font-size: 11px; font-weight: 650;
+    }
+    .connect-banner.show { display: flex; }
+    .connect-banner button { border: 0; border-radius: 8px; padding: 5px 8px; background: #e5e3ff; color: #6c63bd; font-size: 10px; font-weight: 700; cursor: pointer; }
+    .empty-state { position: absolute; z-index: 2; left: 50%; top: 50%; transform: translate(-50%,-50%); width: min(330px, calc(100% - 42px)); text-align: center; pointer-events: none; display: none; }
+    .empty-art { width: 60px; height: 60px; display: grid; place-items: center; margin: 0 auto 16px; border-radius: 21px; background: #eeedff; color: #8d84d8; }
+    .empty-art svg { width: 27px; height: 27px; }
+    .empty-state h2 { font-size: 17px; letter-spacing: -.03em; margin: 0 0 7px; }
+    .empty-state p { margin: 0; color: #989caf; font-size: 12px; line-height: 1.6; }
+
+    /* Topic editor */
+    .editor-view { display: none; position: fixed; inset: 0; z-index: 20; background: #f8f9fc; }
+    .editor-view.open { display: flex; flex-direction: column; animation: editorIn .2s ease both; }
+    @keyframes editorIn { from { opacity: .65; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    .editor-top {
+      height: 74px; flex: 0 0 74px; display: flex; align-items: center; gap: 14px; padding: 0 28px;
+      border-bottom: 1px solid #e9eaf1; background: rgba(255,255,255,.86); backdrop-filter: blur(16px);
+    }
+    .back-btn { width: 40px; height: 40px; border: 1px solid #e9eaf1; border-radius: 50%; background: white; color: #777c92; display: grid; place-items: center; cursor: pointer; box-shadow: 0 3px 9px rgba(48,50,80,.04); transition: .15s; flex: 0 0 auto; }
+    .back-btn:hover { color: #766dc9; border-color: #dcd9f6; background: #f8f7ff; transform: translateX(-2px); }
+    .back-btn svg { width: 17px; height: 17px; }
+    .editor-crumb { min-width: 0; }
+    .crumb-top { font-size: 10px; color: #a0a3b3; margin-bottom: 3px; }
+    .crumb-title { font-size: 13px; color: #44475c; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 48vw; }
+    .editor-spacer { flex: 1; }
+    .editor-save { display: flex; align-items: center; gap: 7px; color: #9ba0b1; font-size: 10px; white-space: nowrap; }
+    .editor-save .save-dot { width: 6px; height: 6px; }
+    .editor-main { flex: 1; min-height: 0; display: flex; justify-content: center; overflow-y: auto; padding: 58px 24px 80px; }
+    .editor-sheet { width: min(760px, 100%); min-height: 420px; }
+    .topic-label { display: flex; align-items: center; gap: 8px; margin-bottom: 17px; color: #999daf; font-size: 10px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    .topic-label .node-dot { width: 8px; height: 8px; }
+    .topic-title-input { display: block; width: 100%; padding: 0; border: 0; outline: 0; resize: none; overflow: hidden; background: transparent; color: #292c41; font-size: clamp(27px, 4vw, 38px); font-weight: 760; letter-spacing: -.055em; line-height: 1.2; }
+    .topic-title-input::placeholder { color: #c0c2cf; }
+    .topic-divider { height: 1px; background: #e9eaf1; margin: 23px 0 24px; }
+    .editor-tools { display: flex; align-items: center; justify-content: space-between; margin-bottom: 17px; }
+    .editor-tools-left { color: #9b9fb0; font-size: 10px; font-weight: 650; letter-spacing: .04em; }
+    .format-hint { color: #b2b5c2; font-size: 10px; }
+    .topic-body {
+      width: 100%; min-height: 340px; border: 0; outline: 0; resize: vertical; background: transparent;
+      color: #55596e; font-size: 14px; line-height: 1.9; letter-spacing: .002em;
+      font-family: inherit; padding: 0; caret-color: #8278d3;
+    }
+    .topic-body::placeholder { color: #b7bac8; line-height: 1.9; }
+    .editor-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid #ececf3; padding-top: 18px; margin-top: 22px; }
+    .word-count { color: #a6a9b8; font-size: 10px; }
+    .delete-btn { border: 0; padding: 8px 10px; color: #b18b8d; background: transparent; border-radius: 9px; font-size: 10px; font-weight: 650; cursor: pointer; }
+    .delete-btn:hover { background: #fff0f0; color: #bd777c; }
+    .toast {
+      position: fixed; z-index: 40; left: 50%; bottom: 26px; transform: translate(-50%, 12px);
+      background: #303249; color: white; border-radius: 12px; padding: 10px 14px;
+      box-shadow: 0 8px 24px rgba(30,32,54,.2); font-size: 11px; opacity: 0; pointer-events: none; transition: .2s;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%,0); }
+    .menu-wrap { position: relative; }
+    .dropdown { display: none; position: absolute; top: calc(100% + 9px); right: 0; z-index: 10; min-width: 180px; padding: 6px; border: 1px solid #e9eaf1; border-radius: 14px; background: white; box-shadow: 0 12px 32px rgba(39,42,73,.12); }
+    .dropdown.open { display: block; animation: editorIn .12s ease both; }
+    .dropdown button { width: 100%; border: 0; background: transparent; padding: 10px 11px; display: flex; align-items: center; gap: 9px; color: #686d82; font-size: 11px; text-align: left; border-radius: 9px; cursor: pointer; }
+    .dropdown button:hover { background: #f5f4ff; color: #766cc8; }
+    .dropdown button svg { width: 14px; height: 14px; }
+    .file-input { display: none; }
+
+    @media (max-width: 700px) {
+      .topbar { height: 66px; flex-basis: 66px; padding: 0 15px; gap: 8px; }
+      .brand-mark { width: 34px; height: 34px; border-radius: 12px; }
+      .brand-name { font-size: 14px; }
+      .brand-caption { font-size: 10px; }
+      .save-state { display: none; }
+      .top-actions { gap: 6px; }
+      .btn { min-height: 38px; padding: 9px 11px; font-size: 11px; border-radius: 12px; }
+      .btn-icon { width: 38px; padding: 0; }
+      #connectBtn span { display: none; }
+      .node { width: 190px; min-height: 102px; padding: 14px; border-radius: 17px; }
+      .node-title { font-size: 13px; }
+      .node-summary { font-size: 9px; }
+      .canvas-hint { left: 12px; bottom: 14px; font-size: 9px; padding: 9px 10px; max-width: calc(100% - 100px); }
+      .canvas-controls { right: 12px; bottom: 12px; }
+      .connect-banner { top: 12px; font-size: 10px; padding: 9px 10px; }
+      .editor-top { height: 64px; flex-basis: 64px; padding: 0 15px; gap: 10px; }
+      .editor-main { padding: 40px 22px 60px; }
+      .topic-title-input { font-size: 29px; }
+      .topic-body { min-height: 48vh; font-size: 14px; }
+      .format-hint { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="6" r="2.2"/><circle cx="12" cy="18" r="2.2"/><path d="M8 7.2 10.8 16M16 7.2 13.2 16M8.3 6h7.4"/></svg>
+      </div>
+      <div><div class="brand-name">Ветви</div><div class="brand-caption">пространство твоих алгоритмов</div></div>
+    </div>
+    <div class="top-actions">
+      <div class="save-state"><span class="save-dot"></span><span id="globalSave">Сохранено</span></div>
+      <button class="btn btn-soft" id="connectBtn" title="Создать связь между двумя темами">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="12" r="3"/><path d="M9 12h6"/></svg><span>Связать</span>
+      </button>
+      <button class="btn btn-primary" id="addBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Новая тема
+      </button>
+      <div class="menu-wrap">
+        <button class="btn btn-icon" id="menuBtn" aria-label="Меню" title="Меню">
+          <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>
+        </button>
+        <div class="dropdown" id="dropdown">
+          <button id="exportBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3"/></svg>Скачать резервную копию</button>
+          <button id="importBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m-4 4 4-4 4 4M5 17v3h14v-3"/></svg>Импортировать карту</button>
+          <button id="clearBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Очистить карту</button>
+        </div>
+        <input type="file" class="file-input" id="importFile" accept="application/json,.json" />
+      </div>
+    </div>
+  </header>
+
+  <main class="canvas-wrap" id="canvas">
+    <div class="world" id="world">
+      <svg class="edges" id="edges" viewBox="0 0 2400 1600" aria-hidden="true"></svg>
+      <div class="nodes-layer" id="nodes"></div>
+    </div>
+    <div class="connect-banner" id="connectBanner"><span id="connectText">Выбери первую тему</span><button id="cancelConnect">Отмена</button></div>
+    <div class="empty-state" id="emptyState">
+      <div class="empty-art"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M10.8 7.2 7.2 15.7M13.2 7.2l3.6 8.5"/></svg></div>
+      <h2>Начни с одной идеи</h2><p>Создай тему, добавь к ней другие и соедини их в собственную цепочку мыслей.</p>
+    </div>
+    <div class="canvas-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v7-2a1.5 1.5 0 0 1 3 0v5c0 4-2.5 6-6.5 6h-1c-2 0-3.5-.8-4.7-2.2L4 15a1.7 1.7 0 0 1 2.5-2.2L8 14"/></svg><span>Перетаскивай темы · двигай полотно · нажимай на блок</span></div>
+    <div class="canvas-controls">
+      <div class="zoom-box">
+        <button class="zoom-btn" id="zoomIn" aria-label="Приблизить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.8"/><path d="M16 16l5 5M10.8 7.5v6.6M7.5 10.8h6.6"/></svg></button>
+        <div class="zoom-level" id="zoomLabel">100%</div>
+        <button class="zoom-btn" id="zoomOut" aria-label="Отдалить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.8"/><path d="M16 16l5 5M7.5 10.8h6.6"/></svg></button>
+      </div>
+      <div class="zoom-box">
+        <button class="zoom-btn" id="centerBtn" aria-label="Показать все темы" title="Показать все темы"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3m13 5h3a2 2 0 0 0 2-2v-3"/><circle cx="12" cy="12" r="3"/></svg></button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<section class="editor-view" id="editorView" aria-label="Редактор темы">
+  <header class="editor-top">
+    <button class="back-btn" id="backBtn" aria-label="Вернуться к карте" title="Вернуться к карте">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6M9 12h11"/></svg>
+    </button>
+    <div class="editor-crumb"><div class="crumb-top">МОЯ КАРТА / ТЕМА</div><div class="crumb-title" id="crumbTitle">Новая тема</div></div>
+    <div class="editor-spacer"></div>
+    <div class="editor-save"><span class="save-dot"></span><span id="editorSaveText">Автосохранение</span></div>
+  </header>
+  <div class="editor-main">
+    <div class="editor-sheet">
+      <div class="topic-label"><span class="node-dot" id="editorDot"></span><span>ТВОЯ ТЕМА</span></div>
+      <textarea class="topic-title-input" id="topicTitle" rows="1" placeholder="Название темы" maxlength="100"></textarea>
+      <div class="topic-divider"></div>
+      <div class="editor-tools"><div class="editor-tools-left">ЗАМЕТКИ И ОБЪЯСНЕНИЕ</div><div class="format-hint">Обычный текст · мысли · шаги · детали</div></div>
+      <textarea class="topic-body" id="topicBody" placeholder="Опиши здесь свою идею.&#10;&#10;Можешь расписать логику, последовательность действий, условия, примеры или любые важные детали. Это пространство только для этой темы..."></textarea>
+      <div class="editor-footer"><span class="word-count" id="wordCount">0 слов</span><button class="delete-btn" id="deleteTopic">Удалить эту тему</button></div>
+    </div>
+  </div>
+</section>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  'use strict';
+  const STORAGE_KEY = 'vetvi-map-v1';
+  const $ = (id) => document.getElementById(id);
+  const els = {
+    canvas: $('canvas'), world: $('world'), nodes: $('nodes'), edges: $('edges'),
+    editor: $('editorView'), title: $('topicTitle'), body: $('topicBody'), crumb: $('crumbTitle'),
+    editorDot: $('editorDot'), wordCount: $('wordCount'), banner: $('connectBanner'), connectText: $('connectText'),
+    empty: $('emptyState'), zoomLabel: $('zoomLabel'), dropdown: $('dropdown'), toast: $('toast')
+  };
+  const palette = ['purple', 'mint', 'blue', 'peach'];
+  const seed = {
+    nodes: [
+      { id: 'n1', x: 1090, y: 165, title: 'Мой алгоритм', body: 'Главная идея или цель, которую я хочу разложить на понятные шаги.', color: 'purple' },
+      { id: 'n2', x: 600, y: 470, title: 'Подготовка', body: 'Что нужно определить и подготовить перед началом.', color: 'mint' },
+      { id: 'n3', x: 1580, y: 470, title: 'Реализация', body: 'Основной процесс: действия, логика и переходы между этапами.', color: 'blue' },
+      { id: 'n4', x: 320, y: 830, title: 'Цель и условия', body: 'Определи результат и ограничения.', color: 'peach' },
+      { id: 'n5', x: 800, y: 830, title: 'Ресурсы', body: 'Какие инструменты, данные или знания понадобятся?', color: 'mint' },
+      { id: 'n6', x: 1320, y: 830, title: 'Последовательность', body: 'Разбей реализацию на отдельные действия.', color: 'blue' },
+      { id: 'n7', x: 1800, y: 830, title: 'Проверка результата', body: 'Как понять, что алгоритм работает правильно?', color: 'purple' }
+    ],
+    edges: [ ['n1','n2'], ['n1','n3'], ['n2','n4'], ['n2','n5'], ['n3','n6'], ['n3','n7'] ]
+  };
+  let state = loadState();
+  let panX = 0, panY = 0, zoom = 1;
+  let activeId = null, connectMode = false, connectSource = null;
+  let draggingNode = null, dragOffset = {x:0,y:0}, panning = null;
+  let pointerMoved = false, toastTimer = null, saveTimer = null;
+  let lastPointer = {x: 0, y: 0};
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return structuredClone(seed);
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.nodes) || !Array.isArray(parsed.edges)) throw new Error('bad data');
+      parsed.nodes = parsed.nodes.filter(n => n && typeof n.id === 'string').map(n => ({
+        id: n.id, x: Number.isFinite(n.x) ? n.x : 900, y: Number.isFinite(n.y) ? n.y : 500,
+        title: String(n.title || 'Новая тема').slice(0,100), body: String(n.body || ''),
+        color: palette.includes(n.color) ? n.color : 'purple'
+      }));
+      const ids = new Set(parsed.nodes.map(n => n.id));
+      parsed.edges = parsed.edges.filter(e => Array.isArray(e) && e.length === 2 && ids.has(e[0]) && ids.has(e[1]) && e[0] !== e[1]);
+      return parsed;
+    } catch (_) { return structuredClone(seed); }
+  }
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      $('globalSave').textContent = 'Сохранено';
+      $('editorSaveText').textContent = 'Автосохранение';
+    } catch (_) {
+      $('globalSave').textContent = 'Нет места';
+      $('editorSaveText').textContent = 'Не удалось сохранить';
+    }
+  }
+  function scheduleSave() {
+    $('globalSave').textContent = 'Сохранение…';
+    $('editorSaveText').textContent = 'Сохранение…';
+    clearTimeout(saveTimer); saveTimer = setTimeout(saveState, 180);
+  }
+  function uid() { return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+  function nodeById(id) { return state.nodes.find(n => n.id === id); }
+  function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function svgIcon(name) {
+    if (name === 'edit') return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>';
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+  }
+  function render() {
+    els.nodes.innerHTML = '';
+    const counts = new Map(state.nodes.map(n => [n.id, state.edges.filter(e => e[0] === n.id || e[1] === n.id).length]));
+    for (const n of state.nodes) {
+      const card = document.createElement('article');
+      card.className = 'node' + (connectSource === n.id ? ' connect-source' : '');
+      card.dataset.id = n.id; card.dataset.color = n.color;
+      card.style.left = n.x + 'px'; card.style.top = n.y + 'px';
+      const preview = (n.body || '').trim().replace(/\s+/g, ' ');
+      card.innerHTML = `
+        <div class="node-head"><span class="node-dot"></span><span class="node-kicker">ТЕМА</span></div>
+        <div class="node-title">${escapeHtml(n.title || 'Без названия')}</div>
+        <div class="node-summary">${escapeHtml(preview || 'Нажми, чтобы добавить описание…')}</div>
+        <div class="node-meta"><span>${svgIcon('edit')} Открыть тему</span><span>${counts.get(n.id) || 0} связ.</span></div>
+        <button class="node-quick" aria-label="Создать связанную тему" title="Добавить дочернюю тему">${svgIcon('plus')}</button>`;
+      card.addEventListener('pointerdown', onNodePointerDown);
+      card.addEventListener('click', onNodeClick);
+      card.querySelector('.node-quick').addEventListener('pointerdown', e => e.stopPropagation());
+      card.querySelector('.node-quick').addEventListener('click', e => { e.stopPropagation(); createChild(n.id); });
+      els.nodes.appendChild(card);
+    }
+    drawEdges();
+    els.empty.style.display = state.nodes.length ? 'none' : 'block';
+    updateZoomLabel();
+  }
+  function drawEdges() {
+    let paths = '';
+    for (const [fromId, toId] of state.edges) {
+      const a = nodeById(fromId), b = nodeById(toId); if (!a || !b) continue;
+      const x1 = a.x + 218, y1 = a.y + 52, x2 = b.x, y2 = b.y + 52;
+      const dx = Math.max(65, Math.abs(x2 - x1) * .44);
+      const c1 = x1 + (x2 >= x1 ? dx : -dx), c2 = x2 - (x2 >= x1 ? dx : -dx);
+      const d = `M ${x1} ${y1} C ${c1} ${y1}, ${c2} ${y2}, ${x2} ${y2}`;
+      paths += `<path class="edge-shadow" d="${d}"/><path class="edge-line" d="${d}"/>`;
+    }
+    els.edges.innerHTML = paths;
+  }
+  function applyTransform() { els.world.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`; }
+  function updateZoomLabel() { els.zoomLabel.textContent = Math.round(zoom * 100) + '%'; }
+  function fitMap() {
+    if (!state.nodes.length) { zoom = 1; panX = els.canvas.clientWidth/2 - 1200; panY = els.canvas.clientHeight/2 - 800; applyTransform(); updateZoomLabel(); return; }
+    const minX = Math.min(...state.nodes.map(n => n.x)), minY = Math.min(...state.nodes.map(n => n.y));
+    const maxX = Math.max(...state.nodes.map(n => n.x + 218)), maxY = Math.max(...state.nodes.map(n => n.y + 106));
+    const pad = 130, availW = Math.max(120, els.canvas.clientWidth - 70), availH = Math.max(120, els.canvas.clientHeight - 100);
+    zoom = Math.max(.35, Math.min(1.12, availW/(maxX-minX+pad*2), availH/(maxY-minY+pad*2)));
+    const cx = (minX + maxX)/2, cy = (minY + maxY)/2;
+    panX = els.canvas.clientWidth/2 - cx*zoom;
+    panY = els.canvas.clientHeight/2 - cy*zoom;
+    applyTransform(); updateZoomLabel();
+  }
+  function centerOnNode(id) {
+    const n = nodeById(id); if (!n) return;
+    panX = els.canvas.clientWidth/2 - (n.x + 109)*zoom;
+    panY = els.canvas.clientHeight/2 - (n.y + 53)*zoom;
+    applyTransform();
+  }
+  function addNode(x, y, title='Новая тема') {
+    const n = { id: uid(), x: Math.max(30, Math.min(2180, x)), y: Math.max(30, Math.min(1450, y)), title, body: '', color: palette[state.nodes.length % palette.length] };
+    state.nodes.push(n); scheduleSave(); render(); openEditor(n.id); return n;
+  }
+  function canvasCenter() {
+    return { x: (els.canvas.clientWidth/2 - panX)/zoom - 109, y: (els.canvas.clientHeight/2 - panY)/zoom - 53 };
+  }
+  function createChild(parentId) {
+    const parent = nodeById(parentId); if (!parent) return;
+    const siblings = state.edges.filter(e => e[0] === parentId).length;
+    const child = addNode(parent.x + 300, parent.y + 175 + siblings*135, 'Новая подтема');
+    if (child) { state.edges.push([parentId, child.id]); scheduleSave(); render(); }
+  }
+  function openEditor(id) {
+    const n = nodeById(id); if (!n) return;
+    activeId = id; els.title.value = n.title; els.body.value = n.body;
+    els.crumb.textContent = n.title || 'Без названия';
+    els.editorDot.style.background = n.color === 'mint' ? '#80bea5' : n.color === 'blue' ? '#82a7dc' : n.color === 'peach' ? '#dca47e' : '#9b91e3';
+    els.editor.classList.add('open'); els.editor.setAttribute('aria-hidden','false');
+    updateWordCount(); setTimeout(() => els.title.focus({preventScroll:true}), 80);
+  }
+  function closeEditor() {
+    commitEditor(); activeId = null; els.editor.classList.remove('open'); els.editor.setAttribute('aria-hidden','true'); render();
+  }
+  function commitEditor() {
+    const n = nodeById(activeId); if (!n) return;
+    n.title = els.title.value.trim() || 'Без названия'; n.body = els.body.value;
+    els.crumb.textContent = n.title; scheduleSave(); updateWordCount();
+  }
+  function updateWordCount() {
+    const words = els.body.value.trim() ? els.body.value.trim().split(/\s+/).length : 0;
+    els.wordCount.textContent = `${words} ${words === 1 ? 'слово' : words >= 2 && words <= 4 ? 'слова' : 'слов'}`;
+  }
+  function showToast(message) {
+    els.toast.textContent = message; els.toast.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2100);
+  }
+  function startConnect() {
+    if (state.nodes.length < 2) { showToast('Добавь хотя бы две темы'); return; }
+    connectMode = true; connectSource = null; els.canvas.classList.add('connecting');
+    els.banner.classList.add('show'); els.connectText.textContent = 'Выбери тему, от которой пойдёт связь';
+    $('connectBtn').classList.add('btn-primary'); $('connectBtn').classList.remove('btn-soft'); render();
+  }
+  function cancelConnect() {
+    connectMode = false; connectSource = null; els.canvas.classList.remove('connecting'); els.banner.classList.remove('show');
+    $('connectBtn').classList.remove('btn-primary'); $('connectBtn').classList.add('btn-soft'); render();
+  }
+  function onNodeClick(e) {
+    if (pointerMoved) { pointerMoved = false; return; }
+    const id = e.currentTarget.dataset.id;
+    if (connectMode) {
+      if (!connectSource) {
+        connectSource = id; els.connectText.textContent = 'Теперь выбери тему, которая будет следующей'; render();
+      } else if (connectSource === id) {
+        showToast('Выбери другую тему');
+      } else {
+        const exists = state.edges.some(edge => edge[0] === connectSource && edge[1] === id);
+        if (!exists) { state.edges.push([connectSource, id]); scheduleSave(); showToast('Связь создана'); }
+        else showToast('Такая связь уже есть');
+        cancelConnect();
+      }
+    } else openEditor(id);
+  }
+  function onNodePointerDown(e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    if (connectMode) return;
+    const card = e.currentTarget, id = card.dataset.id, n = nodeById(id); if (!n) return;
+    pointerMoved = false;
+    const rect = els.canvas.getBoundingClientRect();
+    const px = e.clientX - rect.left, py = e.clientY - rect.top;
+    draggingNode = { id, startX: e.clientX, startY: e.clientY, origX: n.x, origY: n.y, pointerId: e.pointerId };
+    dragOffset = { x: (px - panX)/zoom - n.x, y: (py - panY)/zoom - n.y };
+    card.setPointerCapture(e.pointerId);
+  }
+  function onPointerMove(e) {
+    lastPointer = {x:e.clientX,y:e.clientY};
+    if (draggingNode && draggingNode.pointerId === e.pointerId) {
+      const dx = e.clientX - draggingNode.startX, dy = e.clientY - draggingNode.startY;
+      if (Math.abs(dx)+Math.abs(dy) > 4) pointerMoved = true;
+      if (pointerMoved) {
+        const rect = els.canvas.getBoundingClientRect();
+        const n = nodeById(draggingNode.id); if (!n) return;
+        n.x = Math.max(0, Math.min(2182, (e.clientX - rect.left - panX)/zoom - dragOffset.x + n.x - draggingNode.origX));
+        n.y = Math.max(0, Math.min(1490, (e.clientY - rect.top - panY)/zoom - dragOffset.y + n.y - draggingNode.origY));
+        const card = els.nodes.querySelector(`[data-id="${draggingNode.id}"]`);
+        if (card) { card.style.left = n.x+'px'; card.style.top = n.y+'px'; }
+        drawEdges();
+      }
+      return;
+    }
+    if (panning && panning.pointerId === e.pointerId) {
+      const dx = e.clientX - panning.x, dy = e.clientY - panning.y;
+      if (Math.abs(dx)+Math.abs(dy) > 2) panning.moved = true;
+      panX = panning.panX + dx; panY = panning.panY + dy; applyTransform();
+    }
+  }
+  function onPointerUp(e) {
+    if (draggingNode && draggingNode.pointerId === e.pointerId) {
+      if (pointerMoved) scheduleSave();
+      draggingNode = null;
+      setTimeout(() => { pointerMoved = false; }, 0);
+    }
+    if (panning && panning.pointerId === e.pointerId) panning = null;
+  }
+  els.canvas.addEventListener('pointerdown', e => {
+    if (e.target.closest('.node') || e.target.closest('button') || connectMode) return;
+    panning = { x:e.clientX, y:e.clientY, panX, panY, pointerId:e.pointerId, moved:false };
+    els.canvas.setPointerCapture(e.pointerId);
+  });
+  window.addEventListener('pointermove', onPointerMove);
+  window.addEventListener('pointerup', onPointerUp);
+  els.canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const rect = els.canvas.getBoundingClientRect(), px=e.clientX-rect.left, py=e.clientY-rect.top;
+    const beforeX=(px-panX)/zoom, beforeY=(py-panY)/zoom;
+    const factor = e.deltaY < 0 ? 1.08 : .92;
+    zoom=Math.max(.35,Math.min(1.65,zoom*factor));
+    panX=px-beforeX*zoom; panY=py-beforeY*zoom; applyTransform(); updateZoomLabel();
+  }, {passive:false});
+  function zoomAt(factor) {
+    const px=els.canvas.clientWidth/2, py=els.canvas.clientHeight/2;
+    const bx=(px-panX)/zoom, by=(py-panY)/zoom;
+    zoom=Math.max(.35,Math.min(1.65,zoom*factor)); panX=px-bx*zoom; panY=py-by*zoom; applyTransform(); updateZoomLabel();
+  }
+
+  $('addBtn').addEventListener('click', () => { const c=canvasCenter(); addNode(c.x,c.y); });
+  $('connectBtn').addEventListener('click', () => connectMode ? cancelConnect() : startConnect());
+  $('cancelConnect').addEventListener('click', cancelConnect);
+  $('backBtn').addEventListener('click', closeEditor);
+  $('zoomIn').addEventListener('click', () => zoomAt(1.15));
+  $('zoomOut').addEventListener('click', () => zoomAt(.87));
+  $('centerBtn').addEventListener('click', fitMap);
+  els.title.addEventListener('input', () => { const n=nodeById(activeId); if(n){ n.title=els.title.value; els.crumb.textContent=n.title || 'Без названия'; scheduleSave(); } });
+  els.body.addEventListener('input', () => { const n=nodeById(activeId); if(n){ n.body=els.body.value; updateWordCount(); scheduleSave(); } });
+  $('deleteTopic').addEventListener('click', () => {
+    const n=nodeById(activeId); if(!n) return;
+    if (!confirm(`Удалить тему «${n.title}» и все её связи?`)) return;
+    state.nodes=state.nodes.filter(x=>x.id!==activeId); state.edges=state.edges.filter(e=>e[0]!==activeId && e[1]!==activeId);
+    activeId=null; scheduleSave(); els.editor.classList.remove('open'); render(); showToast('Тема удалена');
+  });
+  $('menuBtn').addEventListener('click', e => { e.stopPropagation(); els.dropdown.classList.toggle('open'); });
+  document.addEventListener('click', e => { if (!e.target.closest('.menu-wrap')) els.dropdown.classList.remove('open'); });
+  $('exportBtn').addEventListener('click', () => {
+    const blob=new Blob([JSON.stringify({app:'Ветви',version:1,...state},null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob), a=document.createElement('a'); a.href=url; a.download='vetvi-map.json'; a.click(); URL.revokeObjectURL(url); els.dropdown.classList.remove('open'); showToast('Резервная копия скачана');
+  });
+  $('importBtn').addEventListener('click', () => { $('importFile').click(); els.dropdown.classList.remove('open'); });
+  $('importFile').addEventListener('change', async e => {
+    const file=e.target.files[0]; if(!file) return;
+    try {
+      const parsed=JSON.parse(await file.text());
+      if(!Array.isArray(parsed.nodes)||!Array.isArray(parsed.edges)) throw new Error('invalid');
+      const cleanNodes=parsed.nodes.filter(n=>n&&typeof n.id==='string').map(n=>({id:n.id,x:Number(n.x)||100,y:Number(n.y)||100,title:String(n.title||'Новая тема').slice(0,100),body:String(n.body||''),color:palette.includes(n.color)?n.color:'purple'}));
+      const ids=new Set(cleanNodes.map(n=>n.id));
+      state={nodes:cleanNodes,edges:parsed.edges.filter(e=>Array.isArray(e)&&ids.has(e[0])&&ids.has(e[1])&&e[0]!==e[1])};
+      scheduleSave(); render(); fitMap(); showToast('Карта импортирована');
+    } catch (_) { showToast('Не удалось прочитать этот файл'); }
+    e.target.value='';
+  });
+  $('clearBtn').addEventListener('click', () => {
+    els.dropdown.classList.remove('open');
+    if (!confirm('Очистить всю карту? Это удалит все темы и связи.')) return;
+    state={nodes:[],edges:[]}; scheduleSave(); render(); fitMap(); showToast('Карта очищена');
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key==='Escape') {
+      if (els.editor.classList.contains('open')) closeEditor();
+      else if (connectMode) cancelConnect();
+      else els.dropdown.classList.remove('open');
+    }
+  });
+  window.addEventListener('resize', () => { if (!els.editor.classList.contains('open')) fitMap(); });
+
+  render();
+  requestAnimationFrame(() => fitMap());
+})();
+</script>
+</body>
+</html>

@@ -68,7 +68,7 @@
     .btn-primary:hover { background: #746ac7; border-color: #746ac7; box-shadow: 0 8px 18px rgba(130,120,211,.25); }
     .btn-soft { background: #f2f1ff; color: #756bc9; border-color: #e9e7ff; }
     .btn-icon { width: 40px; padding: 0; }
-    .canvas-wrap { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+    .canvas-wrap { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; overscroll-behavior: contain; }
     .canvas-wrap::before {
       content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
       background-image: radial-gradient(#dfe2ee 1px, transparent 1px);
@@ -89,11 +89,12 @@
       position: absolute; width: 218px; min-height: 106px; padding: 16px 16px 14px 17px;
       border-radius: 19px; background: rgba(255,255,255,.96); border: 1px solid #e9eaf3;
       box-shadow: 0 8px 23px rgba(52,55,91,.075), 0 1px 3px rgba(52,55,91,.035);
-      cursor: grab; user-select: none; touch-action: none;
+      cursor: grab; user-select: none; touch-action: none; will-change: transform;
       transition: box-shadow .16s ease, border-color .16s ease, transform .16s ease;
     }
     .node:hover { box-shadow: var(--shadow-hover); border-color: #dcdaf4; transform: translateY(-2px); z-index: 2; }
     .node:active { cursor: grabbing; }
+    .node.dragging, .node.dragging:hover { cursor: grabbing; transition: none; transform: none; z-index: 4; box-shadow: 0 14px 32px rgba(52,55,91,.16); }
     .node.selected { border-color: #948be0; box-shadow: 0 0 0 3px rgba(148,139,224,.13), var(--shadow); }
     .node.connect-source { border-color: #8b82db; box-shadow: 0 0 0 4px rgba(139,130,219,.16), var(--shadow); }
     .node-head { display: flex; align-items: center; gap: 9px; margin-bottom: 9px; }
@@ -318,7 +319,7 @@
   let panX = 0, panY = 0, zoom = 1;
   let activeId = null, connectMode = false, connectSource = null;
   let draggingNode = null, dragOffset = {x:0,y:0}, panning = null;
-  let pointerMoved = false, toastTimer = null, saveTimer = null;
+  let pointerMoved = false, toastTimer = null, saveTimer = null, edgeFrame = 0;
   let lastPointer = {x: 0, y: 0};
 
   function loadState() {
@@ -485,6 +486,7 @@
     pointerMoved = false;
     const rect = els.canvas.getBoundingClientRect();
     const px = e.clientX - rect.left, py = e.clientY - rect.top;
+    e.preventDefault();
     draggingNode = { id, startX: e.clientX, startY: e.clientY, origX: n.x, origY: n.y, pointerId: e.pointerId };
     dragOffset = { x: (px - panX)/zoom - n.x, y: (py - panY)/zoom - n.y };
     card.setPointerCapture(e.pointerId);
@@ -497,11 +499,14 @@
       if (pointerMoved) {
         const rect = els.canvas.getBoundingClientRect();
         const n = nodeById(draggingNode.id); if (!n) return;
-        n.x = Math.max(0, Math.min(2182, (e.clientX - rect.left - panX)/zoom - dragOffset.x + n.x - draggingNode.origX));
-        n.y = Math.max(0, Math.min(1490, (e.clientY - rect.top - panY)/zoom - dragOffset.y + n.y - draggingNode.origY));
+        n.x = Math.max(0, Math.min(2182, (e.clientX - rect.left - panX)/zoom - dragOffset.x));
+        n.y = Math.max(0, Math.min(1490, (e.clientY - rect.top - panY)/zoom - dragOffset.y));
         const card = els.nodes.querySelector(`[data-id="${draggingNode.id}"]`);
-        if (card) { card.style.left = n.x+'px'; card.style.top = n.y+'px'; }
-        drawEdges();
+        if (card) {
+          card.classList.add('dragging');
+          card.style.transform = `translate3d(${n.x - draggingNode.origX}px, ${n.y - draggingNode.origY}px, 0)`;
+        }
+        if (!edgeFrame) edgeFrame = requestAnimationFrame(() => { edgeFrame = 0; drawEdges(); });
       }
       return;
     }
@@ -513,6 +518,15 @@
   }
   function onPointerUp(e) {
     if (draggingNode && draggingNode.pointerId === e.pointerId) {
+      const card = els.nodes.querySelector(`[data-id="${draggingNode.id}"]`);
+      if (card) {
+        const n = nodeById(draggingNode.id);
+        if (n) { card.style.left = n.x + 'px'; card.style.top = n.y + 'px'; }
+        card.style.transform = '';
+        card.classList.remove('dragging');
+      }
+      if (edgeFrame) { cancelAnimationFrame(edgeFrame); edgeFrame = 0; }
+      drawEdges();
       if (pointerMoved) scheduleSave();
       draggingNode = null;
       setTimeout(() => { pointerMoved = false; }, 0);
@@ -526,6 +540,7 @@
   });
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerUp);
   els.canvas.addEventListener('wheel', e => {
     e.preventDefault();
     const rect = els.canvas.getBoundingClientRect(), px=e.clientX-rect.left, py=e.clientY-rect.top;
